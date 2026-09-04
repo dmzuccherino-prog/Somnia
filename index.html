@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="A calm, fast dream journal. Speak or type what you dreamed; it saves with the date automatically." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Somnia" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0a0c" id="themeColor" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" />
+  <title>Somnia</title>
+  <style>
+    :root {
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* shared neutral dark base + swappable accent (the only color in the app) */
+    body {
+      --bg: #0a0a0c; --text: #f3f4f6; --dim: #83858d;
+      --hairline: rgba(255,255,255,0.09); --field: rgba(255,255,255,0.02);
+      --card: rgba(255,255,255,0.03); --glow: none;
+    }
+    body[data-theme="gold"] {
+      --accent: #d4af6a; --accent-2: #e8cd95; --btn: linear-gradient(180deg,#dcb978,#c79a4f); --accent-text: #2a1e08;
+      --glow: radial-gradient(840px 520px at 78% -14%, rgba(212,175,106,0.14), transparent 62%);
+    }
+    body[data-theme="moonlight"] {
+      --accent: #cbd4e1; --accent-2: #aeb9c9; --btn: linear-gradient(180deg,#dfe6f0,#c2ccd9); --accent-text: #15171c;
+      --glow: radial-gradient(840px 520px at 78% -14%, rgba(175,195,225,0.10), transparent 62%);
+    }
+    body[data-theme="rose"] {
+      --accent: #db8aa1; --accent-2: #ecaabc; --btn: linear-gradient(180deg,#e093a8,#c66f88); --accent-text: #2c1118;
+      --glow: radial-gradient(840px 520px at 78% -14%, rgba(220,140,165,0.13), transparent 62%);
+    }
+    body[data-theme="sage"] {
+      --accent: #93bb9f; --accent-2: #b1d4bb; --btn: linear-gradient(180deg,#9cc2a8,#7da98a); --accent-text: #102017;
+      --glow: radial-gradient(840px 520px at 78% -14%, rgba(140,190,160,0.12), transparent 62%);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: var(--sans); background: var(--bg); color: var(--text);
+      transition: background-color 0.45s ease, color 0.3s ease; overflow-x: hidden;
+    }
+    body::before { content: ""; position: fixed; inset: 0; z-index: 0; background: var(--glow); pointer-events: none; }
+
+    .app { position: relative; z-index: 1; max-width: 600px; margin: 0 auto;
+      padding: 0 22px calc(48px + env(safe-area-inset-bottom)); }
+
+    /* temporary look-picker — removed once you choose */
+    .theme-bar { display: flex; align-items: center; gap: 8px; padding: 12px 4px; margin-bottom: 4px;
+      border-bottom: 0.5px solid var(--hairline); }
+    .theme-bar .lbl { font-size: 12px; color: var(--dim); margin-right: 2px; }
+    .theme-bar button { font-family: var(--sans); font-size: 13px; cursor: pointer; color: var(--dim);
+      background: transparent; border: 0.5px solid var(--hairline); border-radius: 999px; padding: 5px 13px;
+      transition: color 0.2s, border-color 0.2s; }
+    .theme-bar button.active { color: var(--text); border-color: var(--accent-2); }
+    .theme-bar .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: -1px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between;
+      padding: max(18px, env(safe-area-inset-top)) 0 8px; }
+    .wordmark { font-size: 17px; font-weight: 600; letter-spacing: 0.2px; }
+    .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer;
+      background: transparent; color: var(--text); border: 0.5px solid var(--hairline); border-radius: 999px;
+      transition: background 0.2s, color 0.2s, border-color 0.2s; }
+    .icon-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .ic { width: 19px; height: 19px; display: block; }
+
+    .hero { padding-top: 30px; }
+    .today { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dim); margin: 0 0 14px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); flex: 0 0 auto; }
+
+    .capture-card { background: var(--card); border: 0.5px solid var(--hairline); border-radius: 20px;
+      padding: 22px; transition: border-color 0.25s ease, background-color 0.45s ease; }
+    .capture-card:focus-within { border-color: var(--accent-2); }
+
+    .prompt { font-family: var(--serif); font-weight: 500; font-size: 29px; line-height: 1.18;
+      letter-spacing: -0.2px; margin: 0 0 16px; }
+    .prompt .hl { color: var(--accent-2); font-style: italic; }
+
+    textarea { width: 100%; min-height: 138px; resize: none; border: none; outline: none;
+      background: var(--field); color: var(--text); font-family: var(--serif); font-size: 19px; line-height: 1.6;
+      border-radius: 12px; padding: 6px 8px; margin: 0 -8px; }
+    textarea::placeholder { color: var(--dim); }
+
+    .actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+    button.mic { width: 52px; height: 52px; flex: 0 0 auto; display: grid; place-items: center; cursor: pointer;
+      background: transparent; color: var(--text); border: 0.5px solid var(--hairline); border-radius: 999px;
+      transition: color 0.2s, border-color 0.2s; }
+    button.mic.recording { color: var(--accent); border-color: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+    @media (prefers-reduced-motion: reduce) { button.mic.recording { animation: none; } }
+
+    button.save { flex: 1; height: 52px; cursor: pointer; font-family: var(--sans); font-size: 16px; font-weight: 600;
+      color: var(--accent-text); background: var(--btn); border: none; border-radius: 999px;
+      transition: opacity 0.2s, transform 0.12s; }
+    button.save:active { transform: scale(0.98); }
+    button.save:disabled { opacity: 0.32; cursor: default; }
+
+    .hint { font-size: 12.5px; color: var(--dim); text-align: center; min-height: 16px; margin: 14px 0 0; }
+
+    .list { margin-top: 40px; }
+    .list-head { display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 8px; border-bottom: 0.5px solid var(--hairline); }
+    .list-head .h { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dim); }
+    .link { background: transparent; border: none; cursor: pointer; font-family: var(--sans); font-size: 13px;
+      color: var(--dim); padding: 2px 0; transition: color 0.2s; }
+    .link:hover { color: var(--accent-2); }
+
+    .dream { padding: 16px 2px; border-bottom: 0.5px solid var(--hairline); }
+    .dream-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+      color: var(--dim); margin-bottom: 7px; }
+    .dream-text { font-family: var(--serif); font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+    .del { background: transparent; border: none; cursor: pointer; font-family: var(--sans); font-size: 12px;
+      color: var(--dim); padding: 2px 4px; transition: color 0.2s; }
+    .del:hover { color: var(--accent-2); }
+
+    .empty { color: var(--dim); font-size: 15px; line-height: 1.6; padding: 26px 2px; }
+
+    .installnote { display: none; font-size: 12.5px; line-height: 1.55; color: var(--dim);
+      background: var(--card); border: 0.5px solid var(--hairline); border-radius: 14px;
+      padding: 12px 14px; margin: 16px 0 0; }
+    .installnote.show { display: block; }
+    .installnote strong { color: var(--text); font-weight: 600; }
+    .installnote .link { margin-left: 8px; color: var(--accent-2); }
+
+    /* night focus: dim, distraction-free capture */
+    body.night .theme-bar, body.night .list, body.night .wordmark, body.night .installnote { display: none; }
+    body.night .app { filter: brightness(0.78); }
+    body.night .hero { padding-top: 11vh; }
+    body.night textarea { min-height: 240px; font-size: 22px; }
+  </style>
+</head>
+<body data-theme="gold">
+  <div class="app">
+    <div class="theme-bar" id="themeBar">
+      <span class="lbl">Accent</span>
+      <button data-theme="gold"><span class="sw" style="background:#d4af6a"></span>Gold</button>
+      <button data-theme="moonlight"><span class="sw" style="background:#cbd4e1"></span>Moonlight</button>
+      <button data-theme="rose"><span class="sw" style="background:#db8aa1"></span>Rose</button>
+      <button data-theme="sage"><span class="sw" style="background:#93bb9f"></span>Sage</button>
+    </div>
+
+    <header class="topbar">
+      <span class="wordmark">Somnia</span>
+      <button class="icon-btn" id="nightBtn" aria-label="Night mode" title="Night mode">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/></svg>
+      </button>
+    </header>
+
+    <section class="hero">
+      <p class="today"><span class="dot"></span><span id="todayDate"></span></p>
+      <div class="capture-card">
+        <h1 class="prompt">What did you <span class="hl">dream</span>?</h1>
+        <textarea id="entry" placeholder="Start typing, or tap the mic…" autocapitalize="sentences"></textarea>
+        <div class="actions">
+          <button class="mic" id="micBtn" aria-label="Speak your dream" title="Speak your dream">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21.5"/></svg>
+          </button>
+          <button class="save" id="saveBtn" disabled>Save dream</button>
+        </div>
+        <p class="hint" id="hint"></p>
+      </div>
+      <p class="installnote" id="installNote">
+        Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Installed, Somnia opens full screen,
+        works with no signal, and your dreams stop being cleared by Safari.
+        <button class="link" id="dismissInstall">Got it</button>
+      </p>
+      <p class="installnote" id="backupNote">
+        You have dreams that exist only on this phone. Save a copy somewhere you trust.
+        <button class="link" id="backupNow">Back up now</button>
+        <button class="link" id="dismissBackup">Later</button>
+      </p>
+    </section>
+
+    <section class="list">
+      <div class="list-head">
+        <span class="h"><span class="dot"></span>Earlier</span>
+        <button class="link" id="exportBtn" hidden>Export</button>
+      </div>
+      <div id="timeline"></div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "dreamlog.entries.v1";
+    const DRAFT_KEY = "somnia.draft.v1";
+    const THEME_KEY = "somnia.theme.v1";
+    const DEFAULT_THEME = "gold";
+    const THEMES = ["gold", "moonlight", "rose", "sage"];
+    const BASE_BG = "#0a0a0c";
+
+    const els = {
+      entry: document.getElementById("entry"),
+      saveBtn: document.getElementById("saveBtn"),
+      micBtn: document.getElementById("micBtn"),
+      nightBtn: document.getElementById("nightBtn"),
+      hint: document.getElementById("hint"),
+      timeline: document.getElementById("timeline"),
+      exportBtn: document.getElementById("exportBtn"),
+      todayDate: document.getElementById("todayDate"),
+      themeColor: document.getElementById("themeColor"),
+      themeBtns: Array.from(document.querySelectorAll("#themeBar button")),
+      installNote: document.getElementById("installNote"),
+      dismissInstall: document.getElementById("dismissInstall"),
+      backupNote: document.getElementById("backupNote"),
+      backupNow: document.getElementById("backupNow"),
+      dismissBackup: document.getElementById("dismissBackup"),
+    };
+
+    // --- storage (wrapped so private-mode quirks don't crash the app) ---
+    function loadDreams() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } }
+    function saveDreams(d) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+      catch { setHint("Couldn't save — your browser is blocking storage."); }
+    }
+    let dreams = loadDreams();
+
+    // --- formatting ---
+    const longDate = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+    els.todayDate.textContent = longDate.format(new Date());
+
+    // --- rendering ---
+    function render() {
+      els.exportBtn.hidden = dreams.length === 0;
+      if (!dreams.length) {
+        els.timeline.innerHTML = '<div class="empty">No dreams yet. Your first one is waiting.</div>';
+        refreshBackupNote();
+        return;
+      }
+      els.timeline.innerHTML = "";
+      for (const d of dreams) {
+        const when = new Date(d.createdAt);
+        const card = document.createElement("div");
+        card.className = "dream";
+        card.innerHTML = `
+          <div class="dream-meta">
+            <span>${longDate.format(when)} · ${timeFmt.format(when)}</span>
+            <button class="del" data-id="${d.id}">Delete</button>
+          </div>
+          <div class="dream-text"></div>`;
+        card.querySelector(".dream-text").textContent = d.text; // textContent = safe from HTML injection
+        els.timeline.appendChild(card);
+      }
+      refreshBackupNote();
+    }
+
+    // --- actions ---
+    function refreshSaveState() { els.saveBtn.disabled = els.entry.value.trim().length === 0; }
+
+    function saveDream() {
+      const text = els.entry.value.trim();
+      if (!text) return;
+      dreams.unshift({ id: String(Date.now()), text, createdAt: new Date().toISOString() });
+      saveDreams(dreams);
+      els.entry.value = "";
+      clearDraft();
+      refreshSaveState();
+      render();
+      setHint("Saved");
+      setTimeout(() => setHint(defaultHint()), 1600);
+    }
+
+    function deleteDream(id) {
+      if (!confirm("Delete this dream?")) return;
+      dreams = dreams.filter((d) => d.id !== id);
+      saveDreams(dreams);
+      render();
+    }
+
+    // --- never lose a dream: autosave the in-progress entry as a draft ---
+    function saveDraft() {
+      try { const v = els.entry.value; if (v.trim()) localStorage.setItem(DRAFT_KEY, v); else localStorage.removeItem(DRAFT_KEY); } catch {}
+    }
+    function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
+    function restoreDraft() { try { const v = localStorage.getItem(DRAFT_KEY); if (v) els.entry.value = v; } catch {} }
+
+    // --- free export: every dream as a plain-text file you own ---
+    const BACKUP_KEY = "somnia.lastBackup.v1";
+    const BACKUP_SNOOZED = "somnia.backupnote.snoozed.v1";
+    const DAY = 86400000;
+
+    function exportText() {
+      const lines = ["Somnia — my dreams", `Exported ${longDate.format(new Date())}`, ""];
+      for (const d of [...dreams].reverse()) {
+        const when = new Date(d.createdAt);
+        lines.push(`${longDate.format(when)} · ${timeFmt.format(when)}`, d.text, "", "— — —", "");
+      }
+      return lines.join("\n");
+    }
+
+    function markBackedUp() {
+      try { localStorage.setItem(BACKUP_KEY, String(Date.now())); localStorage.removeItem(BACKUP_SNOOZED); } catch {}
+      hideBackupNote();
+    }
+
+    async function exportDreams() {
+      if (!dreams.length) { setHint("No dreams to export yet."); return; }
+      const name = `somnia-dreams-${new Date().toISOString().slice(0, 10)}.txt`;
+      const text = exportText();
+
+      // On a phone, hand it to the share sheet: Notes, Files, iCloud, AirDrop, email.
+      try {
+        const file = new File([text], name, { type: "text/plain" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Somnia dreams" });
+          markBackedUp();
+          setHint("Backed up");
+          setTimeout(() => setHint(defaultHint()), 1600);
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") { setHint(defaultHint()); return; }
+        // anything else falls through to a plain download
+      }
+
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      markBackedUp();
+      setHint("Exported");
+      setTimeout(() => setHint(defaultHint()), 1600);
+    }
+
+    // --- nudge a copy off the phone: local-only is one lost phone from zero ---
+    function backupOverdue() {
+      if (dreams.length < 3) return false;
+      try {
+        if (Number(localStorage.getItem(BACKUP_SNOOZED) || 0) > Date.now() - 3 * DAY) return false;
+        const last = Number(localStorage.getItem(BACKUP_KEY) || 0);
+        return last ? Date.now() - last > 14 * DAY : dreams.length >= 5;
+      } catch { return false; }
+    }
+    function hideBackupNote() { els.backupNote.classList.remove("show"); }
+    function refreshBackupNote() { els.backupNote.classList.toggle("show", backupOverdue()); }
+
+    // --- themes ---
+    function applyTheme(name) {
+      document.body.dataset.theme = name;
+      els.themeColor.setAttribute("content", BASE_BG);
+      for (const b of els.themeBtns) b.classList.toggle("active", b.dataset.theme === name);
+      try { localStorage.setItem(THEME_KEY, name); } catch {}
+    }
+
+    // --- night focus ---
+    function toggleNight() {
+      const on = document.body.classList.toggle("night");
+      els.nightBtn.classList.toggle("active", on);
+      els.nightBtn.title = on ? "Exit night mode" : "Night mode";
+      if (on) els.entry.focus();
+    }
+
+    // --- platform ---
+    const IS_IOS = /iP(hone|od|ad)/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const INSTALLED = window.matchMedia("(display-mode: standalone)").matches
+      || window.navigator.standalone === true;
+
+    // --- hints ---
+    function setHint(msg) { els.hint.textContent = msg; }
+    function defaultHint() {
+      if (IS_IOS) return "Tap the mic, or use the mic on your keyboard.";
+      return speechAvailable ? "Tap the mic to speak, or just type." : "Tip: use your keyboard's mic to dictate.";
+    }
+
+    // --- listeners ---
+    els.entry.addEventListener("input", () => { refreshSaveState(); saveDraft(); });
+    els.saveBtn.addEventListener("click", saveDream);
+    els.exportBtn.addEventListener("click", exportDreams);
+    els.backupNow.addEventListener("click", exportDreams);
+    els.dismissBackup.addEventListener("click", () => {
+      hideBackupNote();
+      try { localStorage.setItem(BACKUP_SNOOZED, String(Date.now())); } catch {}
+    });
+    els.nightBtn.addEventListener("click", toggleNight);
+    els.timeline.addEventListener("click", (e) => { const btn = e.target.closest(".del"); if (btn) deleteDream(btn.dataset.id); });
+    for (const b of els.themeBtns) b.addEventListener("click", () => applyTheme(b.dataset.theme));
+
+    // --- voice (Web Speech API where supported; graceful fallback elsewhere) ---
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const speechAvailable = !!SR;
+    let recognition = null, recording = false;
+
+    if (speechAvailable) {
+      recognition = new SR();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || "en-US";
+      let baseText = "";
+      recognition.addEventListener("result", (event) => {
+        let finalChunk = "", interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalChunk += t; else interim += t;
+        }
+        if (finalChunk) baseText = (baseText + " " + finalChunk).trim();
+        els.entry.value = (baseText + " " + interim).trim();
+        refreshSaveState(); saveDraft();
+      });
+      recognition.addEventListener("start", () => { baseText = els.entry.value.trim(); });
+      recognition.addEventListener("error", (e) => {
+        stopRecording();
+        setHint(e.error === "not-allowed" ? "Microphone blocked — allow mic access to speak." : "Voice hiccup — try again, or type it.");
+      });
+      // iOS ends the session constantly; restart, but bail out of a runaway loop
+      let lastRestart = 0, rapidRestarts = 0;
+      recognition.addEventListener("end", () => {
+        if (!recording) return;
+        const now = Date.now();
+        rapidRestarts = now - lastRestart < 900 ? rapidRestarts + 1 : 0;
+        lastRestart = now;
+        if (rapidRestarts > 4) {
+          stopRecording();
+          setHint("Voice keeps dropping. Use the mic on your keyboard instead.");
+          return;
+        }
+        try { recognition.start(); } catch {}
+      });
+      els.micBtn.addEventListener("click", () => recording ? stopRecording() : startRecording());
+    } else {
+      els.micBtn.addEventListener("click", () => { els.entry.focus(); setHint("On your phone, tap the mic on the keyboard to dictate."); });
+    }
+
+    function startRecording() {
+      try { recording = true; els.micBtn.classList.add("recording"); setHint("Listening… speak your dream."); recognition.start(); } catch {}
+    }
+    function stopRecording() {
+      recording = false; els.micBtn.classList.remove("recording");
+      if (recognition) { try { recognition.stop(); } catch {} }
+      setHint(defaultHint());
+    }
+
+    // --- add to home screen (iOS storage only survives once installed) ---
+    const INSTALL_DISMISSED = "somnia.installnote.dismissed.v1";
+    function maybeShowInstallNote() {
+      if (INSTALLED || !IS_IOS) return;
+      try { if (localStorage.getItem(INSTALL_DISMISSED)) return; } catch {}
+      els.installNote.classList.add("show");
+    }
+    els.dismissInstall.addEventListener("click", () => {
+      els.installNote.classList.remove("show");
+      try { localStorage.setItem(INSTALL_DISMISSED, "1"); } catch {}
+    });
+
+    // --- offline shell ---
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      });
+    }
+
+    // --- never lose a dream: ask the browser not to evict our storage ---
+    // Safari drops script-writable storage after ~7 days of no visits unless it is
+    // in persistent mode, which WebKit grants mainly to home-screen apps.
+    (async () => {
+      try {
+        if (!navigator.storage || !navigator.storage.persist) return;
+        const already = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+        if (!already) await navigator.storage.persist();
+      } catch {}
+    })();
+
+    // --- init ---
+    applyTheme((() => { try { const s = localStorage.getItem(THEME_KEY); return THEMES.includes(s) ? s : DEFAULT_THEME; } catch { return DEFAULT_THEME; } })());
+    restoreDraft();
+    setHint(defaultHint());
+    refreshSaveState();
+    render();
+    maybeShowInstallNote();
+  </script>
+</body>
+</html>
