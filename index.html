@@ -54,17 +54,24 @@
     .app { position: relative; z-index: 1; max-width: 600px; margin: 0 auto;
       padding: 0 22px calc(48px + env(safe-area-inset-bottom)); }
 
-    /* temporary look-picker — removed once you choose */
-    .theme-bar { display: flex; align-items: center; gap: 8px; padding: 12px 4px; margin-bottom: 4px;
-      border-bottom: 0.5px solid var(--hairline); }
-    .theme-bar .lbl { font-size: 12px; color: var(--dim); margin-right: 2px; }
-    .theme-bar button { font-family: var(--sans); font-size: 13px; cursor: pointer; color: var(--dim);
-      background: transparent; border: 0.5px solid var(--hairline); border-radius: 999px; padding: 5px 13px;
-      transition: color 0.2s, border-color 0.2s; }
-    .theme-bar button.active { color: var(--text); border-color: var(--accent-2); }
-    .theme-bar .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: -1px; }
+    /* accent picker, tucked behind the droplet icon in the top bar */
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .theme-pop { position: absolute; top: 100%; right: 0; z-index: 20; margin-top: 6px;
+      display: none; flex-direction: column; gap: 2px; padding: 6px;
+      background: #14141a; border: 0.5px solid var(--hairline); border-radius: 14px;
+      box-shadow: 0 12px 34px rgba(0,0,0,0.55); min-width: 156px; }
+    .theme-pop.open { display: flex; }
+    .theme-pop button { display: flex; align-items: center; width: 100%; cursor: pointer;
+      font-family: var(--sans); font-size: 14px; text-align: left; color: var(--dim);
+      background: transparent; border: none; border-radius: 9px; padding: 9px 11px;
+      transition: color 0.15s, background-color 0.15s; }
+    .theme-pop button:hover { background: rgba(255,255,255,0.05); }
+    .theme-pop button.active { color: var(--text); }
+    .theme-pop .sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block;
+      margin-right: 11px; flex: 0 0 auto; }
+    .theme-pop button.active .sw { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; }
 
-    .topbar { display: flex; align-items: center; justify-content: space-between;
+    .topbar { position: relative; display: flex; align-items: center; justify-content: space-between;
       padding: max(18px, env(safe-area-inset-top)) 0 8px; }
     .wordmark { font-size: 17px; font-weight: 600; letter-spacing: 0.2px; }
     .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer;
@@ -105,6 +112,7 @@
     button.save:disabled { opacity: 0.32; cursor: default; }
 
     .hint { font-size: 12.5px; color: var(--dim); text-align: center; min-height: 16px; margin: 14px 0 0; }
+    .hint:empty { min-height: 0; margin: 0; }
 
     .list { margin-top: 40px; }
     .list-head { display: flex; align-items: center; justify-content: space-between;
@@ -132,7 +140,8 @@
     .installnote .link { margin-left: 8px; color: var(--accent-2); }
 
     /* night focus: dim, distraction-free capture */
-    body.night .theme-bar, body.night .list, body.night .wordmark, body.night .installnote { display: none; }
+    body.night .list, body.night .wordmark, body.night .installnote { display: none; }
+    body.night .theme-pop { display: none !important; }
     body.night .app { filter: brightness(0.78); }
     body.night .hero { padding-top: 11vh; }
     body.night textarea { min-height: 240px; font-size: 22px; }
@@ -140,19 +149,22 @@
 </head>
 <body data-theme="gold">
   <div class="app">
-    <div class="theme-bar" id="themeBar">
-      <span class="lbl">Accent</span>
-      <button data-theme="gold"><span class="sw" style="background:#d4af6a"></span>Gold</button>
-      <button data-theme="moonlight"><span class="sw" style="background:#cbd4e1"></span>Moonlight</button>
-      <button data-theme="rose"><span class="sw" style="background:#db8aa1"></span>Rose</button>
-      <button data-theme="sage"><span class="sw" style="background:#93bb9f"></span>Sage</button>
-    </div>
-
     <header class="topbar">
       <span class="wordmark">Somnia</span>
-      <button class="icon-btn" id="nightBtn" aria-label="Night mode" title="Night mode">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/></svg>
-      </button>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeBtn" aria-label="Accent color" title="Accent color" aria-expanded="false">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c0 0 5.6 5.9 5.6 9.5a5.6 5.6 0 1 1-11.2 0C6.4 9.1 12 3.2 12 3.2z"/></svg>
+        </button>
+        <button class="icon-btn" id="nightBtn" aria-label="Night mode" title="Night mode">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/></svg>
+        </button>
+      </div>
+      <div class="theme-pop" id="themeBar" role="menu">
+        <button data-theme="gold"><span class="sw" style="background:#d4af6a"></span>Gold</button>
+        <button data-theme="moonlight"><span class="sw" style="background:#cbd4e1"></span>Moonlight</button>
+        <button data-theme="rose"><span class="sw" style="background:#db8aa1"></span>Rose</button>
+        <button data-theme="sage"><span class="sw" style="background:#93bb9f"></span>Sage</button>
+      </div>
     </header>
 
     <section class="hero">
@@ -202,6 +214,8 @@
       saveBtn: document.getElementById("saveBtn"),
       micBtn: document.getElementById("micBtn"),
       nightBtn: document.getElementById("nightBtn"),
+      themeBtn: document.getElementById("themeBtn"),
+      themePop: document.getElementById("themeBar"),
       hint: document.getElementById("hint"),
       timeline: document.getElementById("timeline"),
       exportBtn: document.getElementById("exportBtn"),
@@ -352,6 +366,12 @@
       try { localStorage.setItem(THEME_KEY, name); } catch {}
     }
 
+    function setThemePop(open) {
+      els.themePop.classList.toggle("open", open);
+      els.themeBtn.classList.toggle("active", open);
+      els.themeBtn.setAttribute("aria-expanded", String(open));
+    }
+
     // --- night focus ---
     function toggleNight() {
       const on = document.body.classList.toggle("night");
@@ -368,10 +388,7 @@
 
     // --- hints ---
     function setHint(msg) { els.hint.textContent = msg; }
-    function defaultHint() {
-      if (IS_IOS) return "Tap the mic, or use the mic on your keyboard.";
-      return speechAvailable ? "Tap the mic to speak, or just type." : "Tip: use your keyboard's mic to dictate.";
-    }
+    function defaultHint() { return ""; }
 
     // --- listeners ---
     els.entry.addEventListener("input", () => { refreshSaveState(); saveDraft(); });
@@ -384,7 +401,10 @@
     });
     els.nightBtn.addEventListener("click", toggleNight);
     els.timeline.addEventListener("click", (e) => { const btn = e.target.closest(".del"); if (btn) deleteDream(btn.dataset.id); });
-    for (const b of els.themeBtns) b.addEventListener("click", () => applyTheme(b.dataset.theme));
+    for (const b of els.themeBtns) b.addEventListener("click", () => { applyTheme(b.dataset.theme); setThemePop(false); });
+    els.themeBtn.addEventListener("click", (e) => { e.stopPropagation(); setThemePop(!els.themePop.classList.contains("open")); });
+    document.addEventListener("click", (e) => { if (!els.themePop.contains(e.target)) setThemePop(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setThemePop(false); });
 
     // --- voice (Web Speech API where supported; graceful fallback elsewhere) ---
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
