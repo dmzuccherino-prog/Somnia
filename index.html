@@ -80,7 +80,9 @@
     .icon-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
     .ic { width: 19px; height: 19px; display: block; }
 
-    .hero { padding-top: 30px; }
+    .hero { display: flex; flex-direction: column; justify-content: center;
+      min-height: calc(100vh - 88px); min-height: calc(100svh - 88px); padding-bottom: 12px; }
+    .notes { display: flex; flex-direction: column; gap: 12px; margin-top: 44px; }
     .today { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dim); margin: 0 0 14px; }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); flex: 0 0 auto; }
 
@@ -114,15 +116,15 @@
     .hint { font-size: 12.5px; color: var(--dim); text-align: center; min-height: 16px; margin: 14px 0 0; }
     .hint:empty { min-height: 0; margin: 0; }
 
-    .list { margin-top: 40px; }
+    .list { margin-top: 76px; }
     .list-head { display: flex; align-items: center; justify-content: space-between;
-      padding-bottom: 8px; border-bottom: 0.5px solid var(--hairline); }
+      padding-bottom: 14px; border-bottom: 0.5px solid var(--hairline); }
     .list-head .h { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dim); }
     .link { background: transparent; border: none; cursor: pointer; font-family: var(--sans); font-size: 13px;
       color: var(--dim); padding: 2px 0; transition: color 0.2s; }
     .link:hover { color: var(--accent-2); }
 
-    .dream { padding: 16px 2px; border-bottom: 0.5px solid var(--hairline); }
+    .dream { padding: 22px 2px; border-bottom: 0.5px solid var(--hairline); }
     .dream-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px;
       color: var(--dim); margin-bottom: 7px; }
     .dream-text { font-family: var(--serif); font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
@@ -134,16 +136,15 @@
 
     .installnote { display: none; font-size: 12.5px; line-height: 1.55; color: var(--dim);
       background: var(--card); border: 0.5px solid var(--hairline); border-radius: 14px;
-      padding: 12px 14px; margin: 16px 0 0; }
+      padding: 12px 14px; margin: 0; }
     .installnote.show { display: block; }
     .installnote strong { color: var(--text); font-weight: 600; }
     .installnote .link { margin-left: 8px; color: var(--accent-2); }
 
     /* night focus: dim, distraction-free capture */
-    body.night .list, body.night .wordmark, body.night .installnote { display: none; }
+    body.night .list, body.night .wordmark, body.night .notes { display: none; }
     body.night .theme-pop { display: none !important; }
     body.night .app { filter: brightness(0.78); }
-    body.night .hero { padding-top: 11vh; }
     body.night textarea { min-height: 240px; font-size: 22px; }
   </style>
 </head>
@@ -180,6 +181,9 @@
         </div>
         <p class="hint" id="hint"></p>
       </div>
+    </section>
+
+    <div class="notes">
       <p class="installnote" id="installNote">
         Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Installed, Somnia opens full screen,
         works with no signal, and your dreams stop being cleared by Safari.
@@ -190,7 +194,7 @@
         <button class="link" id="backupNow">Back up now</button>
         <button class="link" id="dismissBackup">Later</button>
       </p>
-    </section>
+    </div>
 
     <section class="list">
       <div class="list-head">
