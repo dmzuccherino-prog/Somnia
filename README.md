@@ -9,6 +9,7 @@ A single-page web app you install to your phone's home screen. No account, no se
 - **Autosave** — an in-progress dream survives closing the tab.
 - **Works offline** — opens with no signal.
 - **Your data stays yours** — dreams are stored only in your browser, on your device. Export them any time.
+- **Restore** — load a backup file (or old journal notes) back in. Nothing gets duplicated.
 - **Night mode** — a dim, distraction-free screen for capturing at 3am.
 
 ## Run it locally

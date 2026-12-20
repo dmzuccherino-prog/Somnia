@@ -120,6 +120,7 @@
     .list-head { display: flex; align-items: center; justify-content: space-between;
       padding-bottom: 14px; border-bottom: 0.5px solid var(--hairline); }
     .list-head .h { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dim); }
+    .head-actions { display: flex; align-items: center; gap: 18px; }
     .link { background: transparent; border: none; cursor: pointer; font-family: var(--sans); font-size: 13px;
       color: var(--dim); padding: 2px 0; transition: color 0.2s; }
     .link:hover { color: var(--accent-2); }
@@ -199,7 +200,11 @@
     <section class="list">
       <div class="list-head">
         <span class="h"><span class="dot"></span>Earlier</span>
-        <button class="link" id="exportBtn" hidden>Export</button>
+        <span class="head-actions">
+          <button class="link" id="importBtn" title="Restore a backup or bring in old dreams">Restore</button>
+          <button class="link" id="exportBtn" hidden>Export</button>
+        </span>
+        <input type="file" id="importFile" accept=".txt,text/plain" hidden />
       </div>
       <div id="timeline"></div>
     </section>
@@ -223,6 +228,8 @@
       hint: document.getElementById("hint"),
       timeline: document.getElementById("timeline"),
       exportBtn: document.getElementById("exportBtn"),
+      importBtn: document.getElementById("importBtn"),
+      importFile: document.getElementById("importFile"),
       todayDate: document.getElementById("todayDate"),
       themeColor: document.getElementById("themeColor"),
       themeBtns: Array.from(document.querySelectorAll("#themeBar button")),
@@ -306,13 +313,119 @@
     const BACKUP_SNOOZED = "somnia.backupnote.snoozed.v1";
     const DAY = 86400000;
 
+    // Backups always use English dates so Restore can read them back on any phone.
+    const fileDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const fileTime = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
     function exportText() {
-      const lines = ["Somnia — my dreams", `Exported ${longDate.format(new Date())}`, ""];
+      const lines = ["Somnia — my dreams", `Exported ${fileDate.format(new Date())}`, ""];
       for (const d of [...dreams].reverse()) {
         const when = new Date(d.createdAt);
-        lines.push(`${longDate.format(when)} · ${timeFmt.format(when)}`, d.text, "", "— — —", "");
+        lines.push(`${fileDate.format(when)} · ${fileTime.format(when)}`.replace(/[\u202f\u00a0]/g, " "), d.text, "", "— — —", "");
       }
       return lines.join("\n");
+    }
+
+    // --- restore: read a backup (or any old journal text) back in ---
+    // Splits on date lines; if a file has none, each blank-line-separated block is one dream.
+    const MON = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+    const WD = "(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?\\s+)?";
+    const TM = "(?:\\s*(?:·|at|,|-|–|—)?\\s*(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\.?|\\s*(?:·|at|,|-|–|—|T)?\\s*(\\d{1,2}):(\\d{2}))?";
+    const DATE_RES = [
+      { re: new RegExp(`^${WD}${MON}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})${TM}$`, "i"), m: 1, d: 2, y: 3, t: 4 },
+      { re: new RegExp(`^${WD}(\\d{1,2})(?:st|nd|rd|th)?\\s+${MON},?\\s+(\\d{4})${TM}$`, "i"), d: 1, m: 2, y: 3, t: 4 },
+      { re: new RegExp(`^${WD}(\\d{4})-(\\d{1,2})-(\\d{1,2})${TM}$`, "i"), y: 1, m: 2, d: 3, t: 4 },
+      { re: new RegExp(`^${WD}(\\d{1,2})/(\\d{1,2})/(\\d{2}|\\d{4})${TM}$`, "i"), m: 1, d: 2, y: 3, t: 4 },
+    ];
+    const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+
+    function parseDateLine(line) {
+      const s = line.replace(/[\u202f\u00a0\u2009]/g, " ").replace(/[:.]\s*$/, "").trim();
+      if (!s || s.length > 60) return null;
+      for (const p of DATE_RES) {
+        const g = s.match(p.re);
+        if (!g) continue;
+        const mRaw = g[p.m];
+        const month = /^\d+$/.test(mRaw) ? Number(mRaw) - 1 : MONTHS.indexOf(mRaw.slice(0, 3).toLowerCase());
+        const day = Number(g[p.d]);
+        let year = Number(g[p.y]); if (year < 100) year += 2000;
+        let hour = 0, min = 0;
+        if (g[p.t] !== undefined) {           // 8:22 AM / 8 pm
+          hour = Number(g[p.t]) % 12; min = Number(g[p.t + 1] || 0);
+          if (g[p.t + 2].toLowerCase() === "p") hour += 12;
+        } else if (g[p.t + 3] !== undefined) { // 21:05
+          hour = Number(g[p.t + 3]); min = Number(g[p.t + 4]);
+        }
+        const dt = new Date(year, month, day, hour, min);
+        if (month < 0 || month > 11 || dt.getDate() !== day || hour > 23 || min > 59) return null;
+        return dt;
+      }
+      return null;
+    }
+
+    const isHeader = (t) => /^somnia\b.*my dreams$/i.test(t) || /^exported\s/i.test(t);
+    const isDivider = (t) => /^([—–\-*_=~]\s*){3,}$/.test(t);
+
+    function parseJournal(raw) {
+      const lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+      const found = [], loose = [];
+      let cur = null;
+      for (const line of lines) {
+        const t = line.trim();
+        if (!cur && isHeader(t)) continue;
+        if (isDivider(t)) { (cur ? cur.lines : loose).push(""); continue; }
+        const when = parseDateLine(t);
+        if (when) { if (cur) found.push(cur); cur = { when, lines: [] }; continue; }
+        (cur ? cur.lines : loose).push(line);
+      }
+      if (cur) found.push(cur);
+
+      const tidy = (ls) => ls.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+      const now = Date.now();
+      if (found.length) {
+        const out = found.map((e) => ({ text: tidy(e.lines), when: e.when })).filter((e) => e.text);
+        const pre = tidy(loose);
+        if (pre) out.unshift({ text: pre, when: new Date(now) });
+        return out;
+      }
+      // no dates anywhere: one dream per blank-line block, oldest first, stamped today
+      const blocks = raw.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((b) => b.trim())
+        .filter((b) => b && !isHeader(b) && !isDivider(b));
+      return blocks.map((text, i) => ({ text, when: new Date(now - (blocks.length - i) * 60000) }));
+    }
+
+    const dreamKey = (text, iso) => text.trim() + "|" + Math.floor(new Date(iso).getTime() / 60000);
+
+    async function importFile(file) {
+      let raw;
+      try { raw = await file.text(); } catch { setHint("Couldn't read that file."); return; }
+      const parsed = parseJournal(raw);
+      if (!parsed.length) { setHint("No dreams found in that file."); return; }
+
+      const have = new Set(dreams.map((d) => dreamKey(d.text, d.createdAt)));
+      const base = Date.now();
+      const fresh = [];
+      let prev = null;
+      parsed.forEach((p, i) => {
+        // files list oldest first; keep that order for dreams logged in the same minute
+        let t = p.when.getTime();
+        if (prev !== null && t <= prev && Math.floor(t / 60000) === Math.floor(prev / 60000)) t = Math.min(prev + 1000, Math.floor(t / 60000) * 60000 + 59000);
+        prev = t;
+        const iso = new Date(t).toISOString();
+        const key = dreamKey(p.text, iso);
+        if (have.has(key)) return;
+        have.add(key);
+        fresh.push({ id: `${base}-${i}`, text: p.text, createdAt: iso });
+      });
+      if (!fresh.length) { setHint("Those dreams are already here."); return; }
+
+      const n = fresh.length;
+      if (!confirm(`Add ${n} dream${n === 1 ? "" : "s"} from this file?`)) return;
+      dreams = [...dreams, ...fresh].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      saveDreams(dreams);
+      render();
+      setHint(`Restored ${n} dream${n === 1 ? "" : "s"}`);
+      setTimeout(() => setHint(defaultHint()), 2400);
     }
 
     function markBackedUp() {
@@ -398,6 +511,12 @@
     els.entry.addEventListener("input", () => { refreshSaveState(); saveDraft(); });
     els.saveBtn.addEventListener("click", saveDream);
     els.exportBtn.addEventListener("click", exportDreams);
+    els.importBtn.addEventListener("click", () => els.importFile.click());
+    els.importFile.addEventListener("change", () => {
+      const f = els.importFile.files && els.importFile.files[0];
+      els.importFile.value = "";
+      if (f) importFile(f);
+    });
     els.backupNow.addEventListener("click", exportDreams);
     els.dismissBackup.addEventListener("click", () => {
       hideBackupNote();
